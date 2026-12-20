@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Build output
+build/
+*.app
+*.zip
+*.dmg
+
+# Swift
+.build/
+.swiftpm/
+xcuserdata/
+DerivedData/
+
+# Go
+daemon/vpn-switchboard-helper

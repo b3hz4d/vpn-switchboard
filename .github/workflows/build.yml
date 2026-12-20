@@ -1,0 +1,54 @@
+# Checks every push and pull request: the helper's tests (with the race detector), the app's
+# self-tests, a full build of the app with its bundled helper, and the scripts' syntax.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS app and helper
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+
+      - name: Libraries the helper links (OpenConnect, GnuTLS) and the OpenVPN it runs
+        run: brew install pkg-config openconnect openvpn
+
+      - name: Helper tests
+        working-directory: daemon
+        run: |
+          go vet ./...
+          go test -race ./...
+
+      - name: App self-tests
+        working-directory: app
+        run: |
+          swift build
+          .build/debug/VPNSwitchboard --launchtest
+          .build/debug/VPNSwitchboard --authtest
+
+      - name: Build the app
+        run: |
+          ./scripts/build-app.sh
+          codesign --verify --deep --strict "build/VPN Switchboard.app"
+          "build/VPN Switchboard.app/Contents/Resources/vpn-switchboard-helper" -version
+          if otool -L "build/VPN Switchboard.app/Contents/Resources/vpn-switchboard-helper" | grep -q /opt/homebrew; then
+            echo "The helper still loads libraries from Homebrew"; exit 1
+          fi
+
+      - name: Scripts
+        run: |
+          bash -n install.sh
+          for f in scripts/*.sh; do sh -n "$f"; done

@@ -1,0 +1,153 @@
+# Builds the app from the tagged source on GitHub's runners and publishes a GitHub Release with
+# SHA-256 checksums and build-provenance attestations, so anyone can verify the files came from
+# this repository. The sources of the open-source libraries it bundles are attached too.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build the release for (e.g. v1.4.0)
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  macos:
+    name: macOS app
+    runs-on: macos-26
+    outputs:
+      min_os: ${{ steps.package.outputs.min_os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: The tag matches the app's version
+        run: |
+          v="$(sed -n 's/.*static let appVersion = "\([^"]*\)".*/\1/p' app/Sources/VPNSwitchboard/AppModel.swift)"
+          [ "v$v" = "$TAG" ] || { echo "The app's version is $v but the tag is $TAG"; exit 1; }
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+
+      - name: Libraries the helper links (OpenConnect, GnuTLS) and the OpenVPN it runs
+        run: brew install pkg-config openconnect openvpn
+
+      - name: Helper tests
+        working-directory: daemon
+        run: go test ./...
+
+      - name: Build
+        run: ./scripts/build-app.sh
+
+      - name: Package
+        id: package
+        run: |
+          cd build
+          ditto -c -k --keepParent "VPN Switchboard.app" VPNSwitchboard-macOS.zip
+          NO_BUILD=1 ../scripts/make-dmg.sh
+          mv "VPN Switchboard ${TAG#v}.dmg" VPNSwitchboard-macOS.dmg
+          echo "min_os=$(plutil -extract LSMinimumSystemVersion raw -o - 'VPN Switchboard.app/Contents/Info.plist')" >> "$GITHUB_OUTPUT"
+
+      - name: Sources of the bundled open-source libraries
+        run: |
+          mkdir -p build/third-party/sources
+          cp "build/VPN Switchboard.app/Contents/Resources/third-party.txt" build/third-party/
+          for f in $(awk '!/^#/ && NF { print $1 }' build/third-party/third-party.txt | sort -u); do
+            if brew fetch --build-from-source --quiet "$f"; then
+              cp "$(brew --cache --build-from-source "$f")" build/third-party/sources/
+            else
+              echo "Couldn't fetch the source of $f" >> build/third-party/missing.txt
+            fi
+          done
+          tar -czf build/VPNSwitchboard-third-party-sources.tar.gz -C build third-party
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos
+          path: |
+            build/VPNSwitchboard-macOS.zip
+            build/VPNSwitchboard-macOS.dmg
+            build/VPNSwitchboard-third-party-sources.tar.gz
+
+  publish:
+    name: Publish release
+    needs: [macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-macos
+          path: dist
+
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum VPNSwitchboard-macOS.zip VPNSwitchboard-macOS.dmg VPNSwitchboard-third-party-sources.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/VPNSwitchboard-macOS.zip
+            dist/VPNSwitchboard-macOS.dmg
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIN_OS: ${{ needs.macos.outputs.min_os }}
+        run: |
+          cat > notes.md <<EOF
+          ## Install (recommended: no security warnings)
+
+          In Terminal:
+          \`\`\`
+          curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh | bash
+          \`\`\`
+          Then click **Install Helper** in the app; macOS asks for your password once.
+
+          ## Manual download
+
+          | File | What it is |
+          | --- | --- |
+          | **VPNSwitchboard-macOS.dmg** | Disk image: open it, drag the app onto Applications |
+          | **VPNSwitchboard-macOS.zip** | The app, zipped (what the installer and automatic updates use) |
+          | VPNSwitchboard-third-party-sources.tar.gz | Sources of the open-source libraries the app bundles |
+
+          Needs a Mac with Apple silicon and macOS ${MIN_OS} or later. Files downloaded with a browser show an "unknown developer" warning the first time: open the app, then System Settings → Privacy & Security → **Open Anyway**.
+
+          First run and permissions: see the [README](https://github.com/${GITHUB_REPOSITORY}#readme).
+
+          ## Verify your download
+
+          Built from tag \`${TAG}\` by GitHub Actions ([workflow run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})).
+
+          \`\`\`
+          gh attestation verify VPNSwitchboard-macOS.zip -R ${GITHUB_REPOSITORY}
+          \`\`\`
+
+          SHA-256:
+          \`\`\`
+          $(cat dist/SHA256SUMS.txt)
+          \`\`\`
+          EOF
+          # A re-run (or a duplicate run) of the same tag leaves the published release untouched.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; leaving it as it is."
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "VPN Switchboard $TAG" --notes-file notes.md --target "$GITHUB_SHA"
+          fi

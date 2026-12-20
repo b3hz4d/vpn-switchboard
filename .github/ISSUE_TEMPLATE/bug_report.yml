@@ -1,0 +1,46 @@
+name: Bug report
+description: Something doesn't work as it should. The app's Help → Report a Bug… fills this in for you.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Issues here are **public**: leave out server names, addresses, user names, passwords and keys.
+        In the app, **Help → Report a Bug…** (or Settings → General → Report a Bug…) fills in your version and diagnostics with those already taken out.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what happened, and what did you expect? Steps to make it happen again help most.
+      placeholder: |
+        1. Connected Cisco, then Shadowrocket
+        2. Opened VS Code (pinned to Cisco)
+        3. Its terminal can't reach the intranet
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The app's version and macOS (Settings → General shows them).
+      placeholder: 1.3.3 (build 20261220.1243), macOS 27.2.1
+    validations:
+      required: true
+  - type: dropdown
+    id: vpns
+    attributes:
+      label: VPNs involved
+      multiple: true
+      options:
+        - Cisco (AnyConnect-compatible)
+        - WireGuard (run by the app)
+        - OpenVPN (run by the app)
+        - Another app's VPN (Shadowrocket, the WireGuard app, TorGuard…)
+        - None / not sure
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Filled in by the app. Read it before posting.
+      render: text
