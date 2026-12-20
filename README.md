@@ -75,7 +75,7 @@ Needs a **Mac with Apple silicon** and **macOS 26 or later**.
 2. **Add your VPNs** on the VPNs page: your Cisco server and username, a WireGuard or OpenVPN config, or a VPN another app runs (Shadowrocket…).
 3. **Pick a default** on the Routing page: where traffic no rule matches goes (often Shadowrocket, or Direct).
 4. **Add rules** on the Rules page, and pin apps on the Apps page.
-5. **Connect.** Closing the window keeps VPN Switchboard running in the menu bar; click its icon for the traffic switch and your VPNs. Settings → **Show VPN Switchboard in** picks where it shows: the menu bar and the Dock, the menu bar only (no Dock icon), or the Dock only (right-click the Dock icon for the same controls). It always shows in one of them.
+5. **Connect.** Closing the window keeps VPN Switchboard running in the menu bar; click its icon for the traffic switch and your VPNs. Settings → **Show VPN Switchboard in** picks where it shows: the menu bar and the Dock, the menu bar only (the Dock icon shows just while the window is open), or the Dock only (right-click the Dock icon for the same controls). It always shows in one of them.
 
 ## Is it safe?
 

@@ -543,7 +543,7 @@ struct HelperTab: View {
     private var presenceNote: String {
         switch model.presence {
         case .both: "An icon in the menu bar for the traffic switch and your VPNs, and one in the Dock."
-        case .menuBar: "No Dock icon, and not in ⌘-Tab: the menu bar icon opens this window and has the controls."
+        case .menuBar: "The Dock icon shows while this window is open; close it and VPN Switchboard stays in the menu bar, which has the controls and opens the window again."
         case .dock: "No menu bar icon (nor its speed): right-click the Dock icon for the traffic switch and your VPNs."
         }
     }

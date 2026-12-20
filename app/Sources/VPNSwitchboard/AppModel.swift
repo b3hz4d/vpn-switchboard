@@ -25,7 +25,7 @@ final class AppModel {
     @ObservationIgnored private var lastConnectClick = Date.distantPast
 
     /// This app's version (build-app.sh puts it in Info.plist).
-    nonisolated static let appVersion = "1.4.4"
+    nonisolated static let appVersion = "1.4.5"
     /// The helper this app installs: the bundled vpn-switchboard-helper's version (build-app.sh checks
     /// they match). An installed helper of another version is offered an update.
     nonisolated static let helperVersion = "1.4.1"
@@ -56,11 +56,19 @@ final class AppModel {
         NetSpeed.shared.reference = { [weak self] in self?.ownTunnelCounts ?? [:] }
         Updater.shared.start()
         updateSpeedSampling()
+        watchWindowsForPresence()
+    }
+
+    /// The Dock icon follows the windows (in the menu bar only, it shows while one is open).
+    func watchWindowsForPresence() {
+        windows.willShow = { [weak self] in self?.applyPresence(showing: true) }
+        windows.didClose = { [weak self] window in self?.applyPresence(closing: window) }
     }
 
     /// Where VPN Switchboard shows: the menu bar, the Dock, or both. Never neither, so you can
     /// always see it's running. Dock only: right-clicking its Dock icon gives the menu's
-    /// controls. Menu bar only: no Dock icon; the window opens from the menu.
+    /// controls. Menu bar only: the Dock icon shows while a window is open, and goes when the
+    /// last one closes.
     var presence: AppPresence = Prefs.presence {
         didSet {
             Prefs.presence = presence
@@ -78,16 +86,17 @@ final class AppModel {
         }
     }
 
-    /// Shows or hides the Dock icon. Hidden, the app is an "accessory": no Dock icon and not in
-    /// ⌘-Tab, but its windows still open from the menu bar.
-    func applyPresence() {
-        let policy: NSApplication.ActivationPolicy = presence == .menuBar ? .accessory : .regular
+    /// Shows or hides the Dock icon, as `presence` says for the windows open now (`showing`: one
+    /// is about to open; `closing`: this one is closing). Hidden, the app is an "accessory": no
+    /// Dock icon, menus or ⌘-Tab, and it lives in the menu bar.
+    func applyPresence(showing: Bool = false, closing: NSWindow? = nil) {
+        // The app's own windows (the main window, prompts, the bug report), not the menu's panel.
+        let windowOpen = showing || NSApp.windows.contains {
+            $0 !== closing && $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel)
+        }
+        let policy: NSApplication.ActivationPolicy = presence.showsDockIcon(windowOpen: windowOpen) ? .regular : .accessory
         guard NSApp.activationPolicy() != policy else { return }
         NSApp.setActivationPolicy(policy)
-        // Hiding the Dock icon sends the app behind others: keep an open window in front.
-        if policy == .accessory, NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeKey }) {
-            NSApp.activate()
-        }
     }
 
     /// The speed is only sampled while the menu bar shows it.

@@ -7,10 +7,14 @@ import SwiftUI
 final class WindowManager: NSObject, NSWindowDelegate {
     private var windows: [String: NSWindow] = [:]
     private var userCloseHandlers: [String: () -> Void] = [:]
+    /// Called before a window opens and after one closes (the Dock icon follows them).
+    var willShow: (() -> Void)?
+    var didClose: ((NSWindow) -> Void)?
 
     /// Shows a window. With activate false it comes to the front without taking the
     /// keyboard: a prompt nobody asked for must not catch what's being typed elsewhere.
     func show<V: View>(id: String, title: String, content: V, resizable: Bool = false, size: CGSize? = nil, activate: Bool = true, onUserClose: (() -> Void)? = nil) {
+        willShow?()
         if let existing = windows[id] {
             existing.makeKeyAndOrderFront(nil)
             if activate { NSApp.activate() }
@@ -49,6 +53,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, let id = window.identifier?.rawValue else { return }
+        defer { didClose?(window) }
         windows.removeValue(forKey: id)
         userCloseHandlers.removeValue(forKey: id)?()
     }

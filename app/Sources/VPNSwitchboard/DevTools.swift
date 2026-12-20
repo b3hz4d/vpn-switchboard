@@ -11,7 +11,7 @@ enum DevTools {
     @MainActor
     static func run() -> Bool {
         let args = CommandLine.arguments
-        if args.contains(where: { ["--snapshot", "--icon", "--authtest", "--selftest", "--launchtest", "--idle", "--directscan", "--netspeed", "--bugreport", "--rulecheck"].contains($0) }) {
+        if args.contains(where: { ["--snapshot", "--icon", "--authtest", "--selftest", "--launchtest", "--idle", "--directscan", "--netspeed", "--bugreport", "--rulecheck", "--presencetest"].contains($0) }) {
             Keychain.disabled = true
         }
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
@@ -31,6 +31,32 @@ enum DevTools {
         if args.contains("--idle") {
             Thread.sleep(forTimeInterval: 5) // a third-party process for --launchtest to inspect
             exit(0)
+        }
+        if args.contains("--presencetest") {
+            // Opens and closes a real window with each choice, and reads the Dock icon setting.
+            Task { @MainActor in
+                let model = AppModel.shared
+                let before = model.presence
+                model.watchWindowsForPresence()
+                var ok = true
+                func dock() -> Bool { NSApp.activationPolicy() == .regular }
+                for presence in AppPresence.allCases {
+                    model.presence = presence
+                    model.windows.show(id: "presence-test", title: "Test", content: Text("Test").frame(width: 200, height: 100))
+                    try? await Task.sleep(for: .milliseconds(300))
+                    let open = dock()
+                    model.windows.close("presence-test")
+                    try? await Task.sleep(for: .milliseconds(300))
+                    let closed = dock()
+                    let want = (open: true, closed: presence != .menuBar)
+                    let pass = open == want.open && closed == want.closed
+                    ok = ok && pass
+                    print("\(pass ? "PASS" : "FAIL")  \(presence.title): Dock icon with the window open \(open ? "shown" : "hidden"), after closing it \(closed ? "shown" : "hidden")")
+                }
+                model.presence = before
+                exit(ok ? 0 : 1)
+            }
+            return true
         }
         if args.contains("--rulecheck") {
             // Prints the helper's rules, its route for each, and where an address in each
@@ -406,6 +432,9 @@ enum DevTools {
               AppPresence.menuBar.showingMenuBar(false) == .dock && AppPresence.both.showingMenuBar(false) == .dock
               && AppPresence.dock.showingMenuBar(true) == .both && AppPresence.menuBar.showingMenuBar(true) == .menuBar
               && AppPresence.dock.showingMenuBar(false) == .dock)
+        check("menu bar only shows the Dock icon just while a window is open",
+              !AppPresence.menuBar.showsDockIcon(windowOpen: false) && AppPresence.menuBar.showsDockIcon(windowOpen: true)
+              && AppPresence.both.showsDockIcon(windowOpen: false) && AppPresence.dock.showsDockIcon(windowOpen: false))
         check("VS Code is detected as an Electron app", NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.VSCode").map(AppLauncher.isElectron) ?? true)
         return ok
     }

@@ -766,6 +766,11 @@ enum AppPresence: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    /// Whether the Dock icon shows: always, except in the menu bar only while no window is open.
+    func showsDockIcon(windowOpen: Bool) -> Bool {
+        self != .menuBar || windowOpen
+    }
+
     /// After the menu bar icon is put in or taken out (also by dragging it out of the menu
     /// bar). Taking it out keeps the Dock icon, so the app never shows nowhere.
     func showingMenuBar(_ show: Bool) -> AppPresence {

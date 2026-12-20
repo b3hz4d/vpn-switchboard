@@ -46,9 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         if DevTools.run() { return }
         #endif
-        AppModel.shared.applyPresence()
         AppModel.shared.start()
         AppModel.shared.showMain()
+        AppModel.shared.applyPresence()
     }
 
     /// Clicking the Dock icon brings the window back.
