@@ -72,6 +72,12 @@ enum Prefs {
 
     static func normalizedServer(_ s: String) -> String { s.trimmingCharacters(in: .whitespaces).lowercased() }
 
+    /// The menu bar icon; off, the app lives in the Dock only.
+    static var showInMenuBar: Bool {
+        get { defaults.object(forKey: "menuBar.show") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "menuBar.show") }
+    }
+
     /// What the menu bar's speed shows: "off", "vpns" (every connected VPN), "all" (Wi-Fi
     /// and Ethernet) or one VPN's id.
     static var menuSpeed: String {

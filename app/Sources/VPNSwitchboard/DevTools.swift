@@ -264,6 +264,11 @@ enum DevTools {
                        to: dir.appendingPathComponent("main-\(section.rawValue)-\(name).png"))
             }
             model.section = .overview
+            if name == "light" {
+                // The Dock menu, as text (it isn't a view).
+                let items = DockMenu.make(model).items.map { $0.isSeparatorItem ? "—" : "\($0.state == .on ? "✓ " : "")\($0.title)\($0.isEnabled ? "" : " (disabled)")" }
+                try? items.joined(separator: "\n").write(to: dir.appendingPathComponent("dock-menu.txt"), atomically: true, encoding: .utf8)
+            }
             // Forced and Default on the same card, at a few window widths.
             var forcedState = sampleState()
             forcedState.config.routing.mode = "shadowrocket"

@@ -25,7 +25,7 @@ final class AppModel {
     @ObservationIgnored private var lastConnectClick = Date.distantPast
 
     /// This app's version (build-app.sh puts it in Info.plist).
-    nonisolated static let appVersion = "1.4.2"
+    nonisolated static let appVersion = "1.4.3"
     /// The helper this app installs: the bundled vpn-switchboard-helper's version (build-app.sh checks
     /// they match). An installed helper of another version is offered an update.
     nonisolated static let helperVersion = "1.4.1"
@@ -55,7 +55,21 @@ final class AppModel {
         watchLaunches()
         NetSpeed.shared.reference = { [weak self] in self?.ownTunnelCounts ?? [:] }
         Updater.shared.start()
-        NetSpeed.shared.setRunning(menuSpeed != "off")
+        updateSpeedSampling()
+    }
+
+    /// The menu bar icon. Off, VPN Switchboard lives in the Dock only: right-clicking its Dock
+    /// icon gives the menu's controls (on/off, the traffic switch, each VPN).
+    var showInMenuBar: Bool = Prefs.showInMenuBar {
+        didSet {
+            Prefs.showInMenuBar = showInMenuBar
+            updateSpeedSampling()
+        }
+    }
+
+    /// The speed is only sampled while the menu bar shows it.
+    private func updateSpeedSampling() {
+        NetSpeed.shared.setRunning(showInMenuBar && menuSpeed != "off")
     }
 
     // MARK: Menu bar speed
@@ -83,7 +97,7 @@ final class AppModel {
     var menuSpeed: String = Prefs.menuSpeed {
         didSet {
             Prefs.menuSpeed = menuSpeed
-            NetSpeed.shared.setRunning(menuSpeed != "off")
+            updateSpeedSampling()
         }
     }
 

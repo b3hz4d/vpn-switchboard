@@ -558,6 +558,10 @@ struct HelperTab: View {
                 .padding(.vertical, 4)
             }
             Section {
+                Toggle(isOn: Binding(get: { model.showInMenuBar }, set: { model.showInMenuBar = $0 })) {
+                    Text("Show in the menu bar")
+                    Text("Off, VPN Switchboard stays in the Dock: right-click its Dock icon for the traffic switch and your VPNs.")
+                }
                 Picker("Speed in the menu bar", selection: Binding(
                     get: { model.effectiveMenuSpeed },
                     set: { model.menuSpeed = $0 }
@@ -572,11 +576,12 @@ struct HelperTab: View {
                         PathLabel(via: via).tag(via.rawValue)
                     }
                 }
+                .disabled(!model.showInMenuBar)
                 Picker("Show it in", selection: Binding(get: { model.speedInBits }, set: { model.speedInBits = $0 })) {
                     Text("Bytes: MB/s, like Shadowrocket").tag(false)
                     Text("Bits: Mbps, like speed tests").tag(true)
                 }
-                .disabled(model.menuSpeed == "off")
+                .disabled(model.menuSpeed == "off" || !model.showInMenuBar)
             } header: {
                 Text("Menu bar")
             } footer: {

@@ -7,7 +7,7 @@ struct VPNSwitchboardApp: App {
     private let model = AppModel.shared
 
     var body: some Scene {
-        MenuBarExtra {
+        MenuBarExtra(isInserted: Binding(get: { model.showInMenuBar }, set: { model.showInMenuBar = $0 })) {
             MenuView()
                 .environment(model)
         } label: {
@@ -54,6 +54,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag { AppModel.shared.showMain() }
         return true
+    }
+
+    /// Right-clicking the Dock icon: the menu bar's controls, for when the menu bar icon is off.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        DockMenu.make(AppModel.shared)
     }
 
     /// Closing the window keeps the app (and the menu bar item) running.
