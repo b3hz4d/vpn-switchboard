@@ -402,6 +402,10 @@ enum DevTools {
         check("the issue link fits GitHub, shortened when needed", shortened && url.absoluteString.count <= BugReport.maxURLLength && url.absoluteString.contains("template=bug_report.yml") && url.absoluteString.contains("%2B") && url.absoluteString.contains("number%20399"))
         check("newer versions are told apart", Updater.isNewer("1.4.1", than: "1.4.0") && Updater.isNewer("1.10.0", than: "1.9.9") && !Updater.isNewer("1.4.0", than: "1.4.0") && !Updater.isNewer("1.3.9", than: "1.4.0"))
         check("a release's checksum file is read", Updater.checksum(in: "abc123  VPNSwitchboard-macOS.zip\ndef456 *VPNSwitchboard-macOS.dmg\n", for: "VPNSwitchboard-macOS.dmg") == "def456" && Updater.checksum(in: "abc123  VPNSwitchboard-macOS.zip", for: "other.zip") == nil)
+        check("the app never hides from both the menu bar and the Dock",
+              AppPresence.menuBar.showingMenuBar(false) == .dock && AppPresence.both.showingMenuBar(false) == .dock
+              && AppPresence.dock.showingMenuBar(true) == .both && AppPresence.menuBar.showingMenuBar(true) == .menuBar
+              && AppPresence.dock.showingMenuBar(false) == .dock)
         check("VS Code is detected as an Electron app", NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.VSCode").map(AppLauncher.isElectron) ?? true)
         return ok
     }

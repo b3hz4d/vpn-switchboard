@@ -72,10 +72,14 @@ enum Prefs {
 
     static func normalizedServer(_ s: String) -> String { s.trimmingCharacters(in: .whitespaces).lowercased() }
 
-    /// The menu bar icon; off, the app lives in the Dock only.
-    static var showInMenuBar: Bool {
-        get { defaults.object(forKey: "menuBar.show") as? Bool ?? true }
-        set { defaults.set(newValue, forKey: "menuBar.show") }
+    /// Where the app shows: the menu bar, the Dock, or both (never neither). A Mac that turned
+    /// the menu bar icon off in 1.4.3 starts with the Dock only.
+    static var presence: AppPresence {
+        get {
+            if let raw = defaults.string(forKey: "app.presence"), let p = AppPresence(rawValue: raw) { return p }
+            return defaults.object(forKey: "menuBar.show") as? Bool == false ? .dock : .both
+        }
+        set { defaults.set(newValue.rawValue, forKey: "app.presence") }
     }
 
     /// What the menu bar's speed shows: "off", "vpns" (every connected VPN), "all" (Wi-Fi

@@ -759,3 +759,28 @@ struct RouteEntry: Codable, Identifiable {
         reason = c.value(.reason, "")
     }
 }
+
+/// Where the app shows itself. Never neither, so you can always see it's running.
+enum AppPresence: String, CaseIterable, Identifiable, Sendable {
+    case both, menuBar, dock
+
+    var id: String { rawValue }
+
+    /// After the menu bar icon is put in or taken out (also by dragging it out of the menu
+    /// bar). Taking it out keeps the Dock icon, so the app never shows nowhere.
+    func showingMenuBar(_ show: Bool) -> AppPresence {
+        switch (show, self) {
+        case (true, .dock): .both
+        case (false, .both), (false, .menuBar): .dock
+        default: self
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .both: "Menu bar and Dock"
+        case .menuBar: "Menu bar only"
+        case .dock: "Dock only"
+        }
+    }
+}

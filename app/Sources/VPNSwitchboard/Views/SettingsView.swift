@@ -540,6 +540,14 @@ struct GeneralPage: View {
 struct HelperTab: View {
     @Environment(AppModel.self) private var model
 
+    private var presenceNote: String {
+        switch model.presence {
+        case .both: "An icon in the menu bar for the traffic switch and your VPNs, and one in the Dock."
+        case .menuBar: "No Dock icon, and not in ⌘-Tab: the menu bar icon opens this window and has the controls."
+        case .dock: "No menu bar icon (nor its speed): right-click the Dock icon for the traffic switch and your VPNs."
+        }
+    }
+
     var body: some View {
         Form {
             Section {
@@ -558,10 +566,20 @@ struct HelperTab: View {
                 .padding(.vertical, 4)
             }
             Section {
-                Toggle(isOn: Binding(get: { model.showInMenuBar }, set: { model.showInMenuBar = $0 })) {
-                    Text("Show in the menu bar")
-                    Text("Off, VPN Switchboard stays in the Dock: right-click its Dock icon for the traffic switch and your VPNs.")
+                Picker("Show VPN Switchboard in", selection: Binding(get: { model.presence }, set: { model.presence = $0 })) {
+                    ForEach(AppPresence.allCases) { Text($0.title).tag($0) }
                 }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("Where it shows")
+            } footer: {
+                Text(presenceNote + " It always shows in one of them, so you can see it's running.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
                 Picker("Speed in the menu bar", selection: Binding(
                     get: { model.effectiveMenuSpeed },
                     set: { model.menuSpeed = $0 }

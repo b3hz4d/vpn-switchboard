@@ -232,8 +232,10 @@ The [README](../README.md#install) has the one-line installer. To build and inst
 6. Click **Connect** on Cisco.
 
 Closing the window keeps the app running in the menu bar; click the Dock icon to bring it back.
-Settings → **Show in the menu bar** off keeps it in the Dock only: right-clicking the Dock icon
-then gives the menu's controls (on/off, the traffic switch, connecting each VPN).
+Settings → **Show VPN Switchboard in** picks the menu bar and the Dock (the default), the menu bar
+only (no Dock icon and not in ⌘-Tab; the window opens from the menu), or the Dock only
+(right-clicking the Dock icon gives the menu's controls: on/off, the traffic switch, connecting
+each VPN). It never hides from both, so you can always see it's running.
 
 The menu bar icon shows upload ↑ and download ↓ per second beside it. **Settings →
 Speed in the menu bar** picks what it counts: all VPNs (every connected tunnel added up, the

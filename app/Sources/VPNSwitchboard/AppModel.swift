@@ -25,7 +25,7 @@ final class AppModel {
     @ObservationIgnored private var lastConnectClick = Date.distantPast
 
     /// This app's version (build-app.sh puts it in Info.plist).
-    nonisolated static let appVersion = "1.4.3"
+    nonisolated static let appVersion = "1.4.4"
     /// The helper this app installs: the bundled vpn-switchboard-helper's version (build-app.sh checks
     /// they match). An installed helper of another version is offered an update.
     nonisolated static let helperVersion = "1.4.1"
@@ -58,12 +58,35 @@ final class AppModel {
         updateSpeedSampling()
     }
 
-    /// The menu bar icon. Off, VPN Switchboard lives in the Dock only: right-clicking its Dock
-    /// icon gives the menu's controls (on/off, the traffic switch, each VPN).
-    var showInMenuBar: Bool = Prefs.showInMenuBar {
+    /// Where VPN Switchboard shows: the menu bar, the Dock, or both. Never neither, so you can
+    /// always see it's running. Dock only: right-clicking its Dock icon gives the menu's
+    /// controls. Menu bar only: no Dock icon; the window opens from the menu.
+    var presence: AppPresence = Prefs.presence {
         didSet {
-            Prefs.showInMenuBar = showInMenuBar
+            Prefs.presence = presence
+            applyPresence()
             updateSpeedSampling()
+        }
+    }
+
+    /// The menu bar icon (it's there unless the app is in the Dock only).
+    var showInMenuBar: Bool {
+        get { presence != .dock }
+        set {
+            let next = presence.showingMenuBar(newValue)
+            if next != presence { presence = next }
+        }
+    }
+
+    /// Shows or hides the Dock icon. Hidden, the app is an "accessory": no Dock icon and not in
+    /// ⌘-Tab, but its windows still open from the menu bar.
+    func applyPresence() {
+        let policy: NSApplication.ActivationPolicy = presence == .menuBar ? .accessory : .regular
+        guard NSApp.activationPolicy() != policy else { return }
+        NSApp.setActivationPolicy(policy)
+        // Hiding the Dock icon sends the app behind others: keep an open window in front.
+        if policy == .accessory, NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeKey }) {
+            NSApp.activate()
         }
     }
 
