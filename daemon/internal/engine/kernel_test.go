@@ -281,3 +281,62 @@ func TestHalves(t *testing.T) {
 		t.Error("a single address can't be halved")
 	}
 }
+
+// Changing a domain rule moves the addresses it resolved to at once: apps keep their cached
+// answers, so waiting for the next lookup would leave them on the default meanwhile.
+func TestRuleChangeMovesLearnedAddresses(t *testing.T) {
+	e, _ := newKernelEngine(t)
+	learn := func(name, addr string) {
+		d := e.DecideDNS(name)
+		if !d.Learn {
+			t.Fatalf("%s isn't learned: %+v", name, d)
+		}
+		e.Learn(d, addrs(addr))
+	}
+	learn("wiki.intranet.example.org", "151.101.1.1") // intranet.example.org → Cisco
+	learn("files.intranet.example.org", "151.101.1.2")
+	expectRoutes(t, e, map[string]string{"151.101.1.1/32": "utun4", "151.101.1.2/32": "utun4"})
+
+	setRules := func(change func([]config.Rule) []config.Rule) {
+		t.Helper()
+		r := routing(config.ViaShadowrocket, config.ModeRules)
+		r.Rules = change(r.Rules)
+		if errs := e.SetRouting(r); len(errs) > 0 {
+			t.Fatal(errs)
+		}
+		if err := e.Reconcile(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	retarget := func(rules []config.Rule, match string, via config.Via) []config.Rule {
+		for i := range rules {
+			if rules[i].Match == match {
+				rules[i].Via = via
+			}
+		}
+		return rules
+	}
+
+	// The rule's path changes: its addresses follow right away.
+	setRules(func(r []config.Rule) []config.Rule { return retarget(r, "intranet.example.org", config.ViaDirect) })
+	expectRoutes(t, e, map[string]string{"151.101.1.1/32": gw, "151.101.1.2/32": gw})
+
+	// A more specific rule takes over the names it covers, not the others.
+	setRules(func(r []config.Rule) []config.Rule {
+		r = retarget(r, "intranet.example.org", config.ViaDirect)
+		return append(r, config.Rule{Match: "wiki.intranet.example.org", Via: config.ViaCisco})
+	})
+	expectRoutes(t, e, map[string]string{"151.101.1.1/32": "utun4", "151.101.1.2/32": gw})
+
+	// Locked to a path that isn't up: blocked, not sent elsewhere.
+	setRules(func(r []config.Rule) []config.Rule {
+		r = retarget(r, "intranet.example.org", "wg-home")
+		r[0].Lock = true
+		return r
+	})
+	expectRoutes(t, e, map[string]string{"151.101.1.1/32": "blocked", "151.101.1.2/32": "blocked"})
+
+	// No rule covers them any more: they go back to the default.
+	setRules(func(r []config.Rule) []config.Rule { return r[1:] })
+	expectRoutes(t, e, map[string]string{"151.101.1.1/32": "", "151.101.1.2/32": ""})
+}

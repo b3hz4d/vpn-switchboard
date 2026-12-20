@@ -131,7 +131,7 @@ func TestRulesWithShadowrocketAsDefault(t *testing.T) {
 	e, run := newEngine(t, config.ViaShadowrocket, config.ModeRules)
 	expectRoutes(t, e, map[string]string{
 		"0.0.0.0/1":        "", // Shadowrocket already owns the default route
-		"10.70.5.0/24":    "utun4",
+		"10.70.5.0/24":     "utun4",
 		"10.0.0.0/8":       "utun4",
 		"192.0.2.0/24":     gw,
 		"203.0.113.0/24":   "utun8",

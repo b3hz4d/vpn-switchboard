@@ -72,6 +72,8 @@ type learned struct {
 	rule string
 	lock bool
 	seen time.Time
+	// name is what was looked up, so a rule change can decide again where it goes.
+	name string
 }
 
 type Engine struct {
@@ -143,13 +145,36 @@ func (e *Engine) SetRouting(r config.Routing) []error {
 	set0, errs := rules.Compile(r.Rules)
 	e.rules = set0
 	set := e.effectiveRulesLocked()
+	// Addresses learned for a domain go where its rule now says, at once: to the rule's new
+	// path, or a more specific rule's. Waiting for the next lookup would leave them on the
+	// default meanwhile, since apps keep their cached answers. Without a rule they're let go.
+	moved := map[string]int{}
 	for addr, l := range e.learned {
 		if l.rule == "" || l.rule == "Cisco gateway" {
 			continue
 		}
-		if r, ok := set.LookupDomain(l.rule); !ok || r.Via != l.via || r.Pattern != l.rule || r.Lock != l.lock {
-			delete(e.learned, addr)
+		name := l.name
+		if name == "" {
+			name = l.rule
 		}
+		r, ok := set.LookupDomain(name)
+		switch {
+		case !ok:
+			delete(e.learned, addr)
+		case r.Via != l.via || r.Pattern != l.rule || r.Lock != l.lock:
+			if r.Via != l.via {
+				moved[r.Pattern+" → "+e.title(r.Via)]++
+			}
+			l.via, l.rule, l.lock = r.Via, r.Pattern, r.Lock
+			e.learned[addr] = l
+		}
+	}
+	for what, n := range moved {
+		plural := "es"
+		if n == 1 {
+			plural = ""
+		}
+		e.logf(tunnel.LevelInfo, "rule %s: moved %d address%s it had resolved to", what, n, plural)
 	}
 	e.failed, e.conflicts = map[string]string{}, map[string]string{}
 	return errs
@@ -988,6 +1013,8 @@ func (e *Engine) dnsServersLocked(via config.Via) []netip.Addr {
 
 // Decision tells the DNS proxy how to answer one query.
 type Decision struct {
+	// Name is what was looked up.
+	Name    string
 	Via     config.Via
 	Servers []netip.Addr
 	// Rule is the matching domain rule ("" for the default route).
@@ -1008,7 +1035,7 @@ func (e *Engine) DecideDNS(name string) Decision {
 	name = strings.TrimSuffix(strings.ToLower(name), ".")
 	target := e.targetLocked()
 	_, forced := e.forcedLocked()
-	d := Decision{Via: target}
+	d := Decision{Name: name, Via: target}
 
 	r, matched := e.effectiveRulesLocked().LookupDomain(name)
 	switch {
@@ -1016,7 +1043,7 @@ func (e *Engine) DecideDNS(name string) Decision {
 		// The Cisco tunnel's own connection: real address, physical network.
 		d.Via, d.Rule, d.Learn = config.ViaDirect, "Cisco gateway", true
 	case matched && r.Lock && !e.up(r.Via):
-		return Decision{Via: r.Via, Rule: r.Pattern, Lock: true, Block: true}
+		return Decision{Name: name, Via: r.Via, Rule: r.Pattern, Lock: true, Block: true}
 	case matched && (r.Lock || !forced) && e.up(r.Via):
 		d.Via, d.Rule, d.Learn, d.Lock = r.Via, r.Pattern, true, r.Lock
 	}
@@ -1059,7 +1086,7 @@ func (e *Engine) Learn(d Decision, addrs []netip.Addr) {
 		if !ok || prev.via != d.Via || prev.lock != d.Lock {
 			changed = true
 		}
-		e.learned[a] = learned{via: d.Via, rule: d.Rule, lock: d.Lock, seen: now}
+		e.learned[a] = learned{via: d.Via, rule: d.Rule, lock: d.Lock, seen: now, name: d.Name}
 	}
 	if len(e.learned) > maxLearned {
 		e.pruneLocked(now)

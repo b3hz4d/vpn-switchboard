@@ -356,6 +356,9 @@ The simulated gateway asks for a password, then an "Answer" (any code except `00
 - **Client certificates.** Certificate login has no UI yet.
 - **Long-lived connections.** Apps that already have a connection open keep its path until
   they reconnect. Switching modes flushes the DNS cache so new connections take the new path.
+  Changing a domain rule moves the addresses it already resolved to onto the rule's new path at
+  once, so apps' cached answers follow it too; a fake address an app got from Shadowrocket's DNS
+  stays with Shadowrocket until the app looks the name up again.
 - **IPv6.** IPv6 can only be steered into Cisco when Cisco gives you an IPv6 address. For other
   paths, IPv6 DNS answers are hidden so apps use IPv4.
 
