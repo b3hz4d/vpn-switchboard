@@ -1,15 +1,10 @@
 import AppKit
 import SwiftUI
 
-enum SettingsTab: String, CaseIterable, Identifiable {
-    case routing, helper
-    var id: String { rawValue }
-}
-
-/// Which page a SettingsView is: the VPNs page (Cisco and the other VPNs) or Settings
-/// (routing, app proxy ports, the helper). Each saves only its own part.
+/// Which page a SettingsView is: the VPNs page (Cisco and the other VPNs) or the Routing page
+/// (the default, DNS, app proxy ports). Each saves only its own part.
 enum SettingsScope {
-    case vpns, settings
+    case vpns, routing
 }
 
 extension VPNConfig {
@@ -20,7 +15,7 @@ extension VPNConfig {
         case .vpns:
             c.cisco = cisco
             c.connections = connections.map { var x = $0; x.proxyPort = 0; return x }
-        case .settings:
+        case .routing:
             c.routing = routing
             c.routing.rules = []
             c.routing.mode = "rules"
@@ -31,11 +26,11 @@ extension VPNConfig {
     }
 }
 
-/// The VPNs page (Cisco and the other VPNs) or the Settings page (Routing, Helper) of the
-/// main window.
+/// The VPNs page (Cisco and the other VPNs) or the Routing page of the main window: a draft
+/// of their part of the config, saved with the page's Save button.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    var scope: SettingsScope = .settings
+    var scope: SettingsScope = .routing
     @ViewState private var draft = VPNConfig()
     @ViewState private var loaded = false
     @ViewState private var saving = false
@@ -46,8 +41,6 @@ struct SettingsView: View {
     @ViewState private var savedSecrets = Secrets()
     @ViewState private var secretsLoaded = false
 
-    private var tab: SettingsTab { model.settingsTab }
-
     private var configDirty: Bool {
         guard loaded, let current = model.state?.config else { return false }
         return draft.part(scope) != current.part(scope)
@@ -55,29 +48,19 @@ struct SettingsView: View {
 
     private var dirty: Bool { configDirty || (scope == .vpns && secrets != savedSecrets) }
 
-    private var mySection: MainSection { scope == .vpns ? .vpns : .settings }
+    private var mySection: MainSection { scope == .vpns ? .vpns : .routing }
 
     var body: some View {
         VStack(spacing: 0) {
             switch scope {
             case .vpns:
                 VPNsPage(draft: $draft, secrets: $secrets)
-            case .settings:
-                TabView(selection: Binding(get: { model.settingsTab }, set: { model.settingsTab = $0 })) {
-                    RoutingTab(draft: $draft)
-                        .tabItem { Label("Routing", systemImage: "arrow.triangle.branch") }
-                        .tag(SettingsTab.routing)
-                    HelperTab()
-                        .tabItem { Label("General", systemImage: "gearshape") }
-                        .tag(SettingsTab.helper)
-                }
-                .padding(.top, 6)
+            case .routing:
+                PageHeader(title: "Routing", subtitle: "Where traffic no rule matches goes, how names are resolved, and the ports of the app proxies.")
+                RoutingTab(draft: $draft)
             }
-
-            if scope == .vpns || tab != .helper {
-                Divider()
-                saveBar
-            }
+            Divider()
+            saveBar
         }
         .onAppear {
             load()
@@ -87,7 +70,7 @@ struct SettingsView: View {
         .onChange(of: model.state?.config) { _, _ in
             if !configDirty { load() }
         }
-        .disabled(model.state == nil && (scope == .vpns || tab != .helper))
+        .disabled(model.state == nil)
     }
 
     private var saveBar: some View {
@@ -178,6 +161,8 @@ private struct Footnote: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -522,6 +507,35 @@ struct ActivityTab: View {
 }
 
 // MARK: - Helper
+
+/// A page's title and what it's for, above its form.
+struct PageHeader: View {
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.largeTitle.weight(.semibold))
+            Text(subtitle)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 22)
+        .padding(.top, 18)
+    }
+}
+
+/// The Settings page: the app (version, updates, menu bar, feedback) and its helper. Changes
+/// apply at once, so it has no Save button.
+struct GeneralPage: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            PageHeader(title: "Settings", subtitle: "Updates, the menu bar, reporting a bug, and the helper.")
+            HelperTab()
+        }
+    }
+}
 
 struct HelperTab: View {
     @Environment(AppModel.self) private var model

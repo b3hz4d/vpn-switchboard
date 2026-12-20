@@ -61,7 +61,7 @@ Needs a **Mac with Apple silicon** and **macOS 26 or later**.
 <summary>Other ways to install, and uninstalling</summary>
 
 - **Disk image:** get `VPNSwitchboard-macOS.dmg` from [Releases](https://github.com/b3hz4d/vpn-switchboard/releases/latest), open it and drag the app onto Applications. Files downloaded with a browser show an "unknown developer" warning the first time: open the app, then go to System Settings → Privacy & Security → **Open Anyway**.
-- **A specific version:** `curl -fsSL https://raw.githubusercontent.com/b3hz4d/vpn-switchboard/main/install.sh | bash -s -- --version=1.4.0`. Turn off automatic updates in Settings → General if you want to stay on it.
+- **A specific version:** `curl -fsSL https://raw.githubusercontent.com/b3hz4d/vpn-switchboard/main/install.sh | bash -s -- --version=1.4.0`. Turn off automatic updates in Settings if you want to stay on it.
 - **Build it yourself on this Mac:** `… | bash -s -- --source`. Needs Homebrew's `go`, `pkg-config`, `openconnect` and `openvpn`, and Apple's Command Line Tools.
 - **Uninstall:** `curl -fsSL https://raw.githubusercontent.com/b3hz4d/vpn-switchboard/main/install.sh | bash -s -- --uninstall`. It removes the helper (putting your routes and DNS back; your password is needed), the app, its settings and its saved passwords.
 
@@ -73,7 +73,7 @@ Needs a **Mac with Apple silicon** and **macOS 26 or later**.
 
 1. **Install the helper.** Click **Install Helper** and enter your password. The helper is the small part that runs as administrator, because creating tunnels, changing routes and setting DNS need it.
 2. **Add your VPNs** on the VPNs page: your Cisco server and username, a WireGuard or OpenVPN config, or a VPN another app runs (Shadowrocket…).
-3. **Pick a default** in Settings → Routing: where traffic no rule matches goes (often Shadowrocket, or Direct).
+3. **Pick a default** on the Routing page: where traffic no rule matches goes (often Shadowrocket, or Direct).
 4. **Add rules** on the Rules page, and pin apps on the Apps page.
 5. **Connect.** Closing the window keeps VPN Switchboard running in the menu bar; click its icon for the traffic switch and your VPNs.
 
@@ -105,7 +105,7 @@ The full guide, with every setting: **[docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.m
 ## Troubleshooting
 
 - **Something goes the wrong way:** type the site or address into "Where does it go?" on the Overview page. The Activity page lists every route the helper added, and why.
-- **The helper isn't reachable:** Settings → General → Reinstall Helper, or `sudo launchctl kickstart -k system/io.github.b3hz4d.vpnswitchboard.helper`.
+- **The helper isn't reachable:** Settings → Reinstall Helper, or `sudo launchctl kickstart -k system/io.github.b3hz4d.vpnswitchboard.helper`.
 - **Logs:** the Activity page, and `/Library/Logs/VPNSwitchboard/helper.log`.
 - **Still stuck?** Help → Report a Bug… in the app, or [open an issue](https://github.com/b3hz4d/vpn-switchboard/issues).
 

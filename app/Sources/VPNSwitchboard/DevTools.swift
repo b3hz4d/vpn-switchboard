@@ -258,19 +258,12 @@ enum DevTools {
             render(bitStrip, size: nil, appearance: appearance, to: dir.appendingPathComponent("menubar-speed-bits-\(name).png"))
             render(AuthPromptView(form: sampleForm(), initialValues: ["group_list": "Employees", "username": "alex", "password": "secret"], rememberPassword: true, onSubmit: { _, _ in }, onCancel: {}),
                    size: nil, appearance: appearance, to: dir.appendingPathComponent("signin-\(name).png"))
-            for section in MainSection.allCases where section != .settings {
+            for section in MainSection.allCases {
                 model.section = section
                 render(MainView().environment(model), size: CGSize(width: 940, height: 700), appearance: appearance,
                        to: dir.appendingPathComponent("main-\(section.rawValue)-\(name).png"))
             }
-            model.section = .settings
-            for tab in SettingsTab.allCases {
-                model.settingsTab = tab
-                render(MainView().environment(model), size: CGSize(width: 940, height: 700), appearance: appearance,
-                       to: dir.appendingPathComponent("main-settings-\(tab.rawValue)-\(name).png"))
-            }
             model.section = .overview
-            model.settingsTab = .routing
             // Forced and Default on the same card, at a few window widths.
             var forcedState = sampleState()
             forcedState.config.routing.mode = "shadowrocket"

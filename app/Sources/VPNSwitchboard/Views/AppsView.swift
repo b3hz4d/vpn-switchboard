@@ -25,7 +25,7 @@ struct AppsView: View {
                     Label("VPN Switchboard is off, so pinned apps use your Mac's normal routing until you switch it back on.", systemImage: "power")
                         .foregroundStyle(.orange)
                 } else if !proxyOn {
-                    Label("The app proxies are turned off in Settings → Routing.", systemImage: "exclamationmark.triangle.fill")
+                    Label("The app proxies are turned off on the Routing page.", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
 

@@ -17,7 +17,7 @@ VPN Switchboard has two parts: the app (runs as you) and a small **helper** that
 - **Secrets:** your Cisco password and one-time-code secret are in your login Keychain. WireGuard and OpenVPN keys stay in the helper's config (`/Library/Application Support/VPNSwitchboard`, readable by root only); the app only ever shows "(saved)" for them.
 - **Network: update checks only.** No telemetry or analytics.
   - Once a day, if automatic updates are on (the default), the app asks `api.github.com` for this repository's latest release. That's a plain HTTPS request with a `VPNSwitchboard/<version>` user agent and no personal data.
-  - Turn it off in Settings → General → Updates. "Check for Updates…" still works on demand.
+  - Turn it off in Settings → Updates. "Check for Updates…" still works on demand.
 - **How updates are verified before installing:**
   - The file must match the SHA-256 checksum published with the release.
   - It must have this app's bundle ID and the expected version.

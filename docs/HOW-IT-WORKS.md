@@ -28,7 +28,7 @@ ignores that and builds the routing table and DNS from your rules instead.
 
 ## Where traffic goes
 
-**Default route** (Settings → Routing): Direct, Cisco or any of your connections. This is where
+**Default route** (the Routing page): Direct, Cisco or any of your connections. This is where
 traffic goes when no rule matches. Its card and menu row carry a ★ **Default** badge.
 
 **Rules** (in the main window): `corp.example.com → Cisco`, `10.0.0.0/8 → Cisco`,
@@ -156,7 +156,7 @@ routes. Normal apps go app → ESET → VPN Switchboard's routes. For pinned app
 
 Any other tool can use the proxies directly, for example
 `export HTTPS_PROXY=http://127.0.0.1:7801 ALL_PROXY=socks5h://127.0.0.1:7801` in a terminal.
-The proxies only listen on 127.0.0.1. Ports can be changed in Settings → Routing.
+The proxies only listen on 127.0.0.1. Ports can be changed on the Routing page.
 
 ## How it works alongside Shadowrocket
 
@@ -227,13 +227,13 @@ The [README](../README.md#install) has the one-line installer. To build and inst
    administrator password.
 3. **the VPNs page:** your Cisco server, group and username. Optionally save the
    password; it goes into the Keychain.
-4. **Settings → Routing:** pick the default route (usually Shadowrocket).
+4. **Routing page:** pick the default route (usually Shadowrocket).
 5. **Rules page:** add what goes through Cisco or directly.
 6. Click **Connect** on Cisco.
 
 Closing the window keeps the app running in the menu bar; click the Dock icon to bring it back.
 
-The menu bar icon shows upload ↑ and download ↓ per second beside it. **Settings → General →
+The menu bar icon shows upload ↑ and download ↓ per second beside it. **Settings →
 Speed in the menu bar** picks what it counts: all VPNs (every connected tunnel added up, the
 default), one VPN's tunnel, or off; and whether it's in bytes (MB/s, like Shadowrocket) or bits
 (Mbps, like speed tests: 1 MB/s is 8 Mbps). macOS 27 counts every byte through a VPN tunnel twice,
@@ -247,7 +247,7 @@ helper call and no packet inspection.
 
 ## Reporting bugs
 
-**Help → Report a Bug…** (also in Settings → General and on the Activity page) opens GitHub's
+**Help → Report a Bug…** (also in Settings and on the Activity page) opens GitHub's
 new-issue page for this repository, filled in: your title and description, the version, and
 diagnostics. Nothing is sent from the app: you read it on GitHub and post it from your own
 account (no token ships inside the app, so nobody can post or change issues through it).

@@ -25,7 +25,7 @@ final class AppModel {
     @ObservationIgnored private var lastConnectClick = Date.distantPast
 
     /// This app's version (build-app.sh puts it in Info.plist).
-    nonisolated static let appVersion = "1.4.1"
+    nonisolated static let appVersion = "1.4.2"
     /// The helper this app installs: the bundled vpn-switchboard-helper's version (build-app.sh checks
     /// they match). An installed helper of another version is offered an update.
     nonisolated static let helperVersion = "1.4.1"
@@ -38,7 +38,6 @@ final class AppModel {
 
     /// The main window's selected page, and the tab shown on its Settings page.
     var section: MainSection = .overview
-    var settingsTab: SettingsTab = .routing
 
     private init() {
         #if DEBUG
@@ -592,8 +591,7 @@ final class AppModel {
                      resizable: true, size: CGSize(width: 600, height: 640))
     }
 
-    func showSettings(tab: SettingsTab? = nil) {
-        if let tab { settingsTab = tab }
+    func showSettings() {
         showMain(.settings)
     }
 

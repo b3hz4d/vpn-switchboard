@@ -74,7 +74,7 @@ struct PathRoleBadges: View {
                 badge("Forced", "bolt.fill", .orange, style, help: "Forced: the traffic switch sends everything through \(via.title)")
             }
             if isDefault {
-                badge("Default", "star.fill", .secondary, style, help: "Default: traffic no rule matches goes to \(via.title) (Settings → Routing)")
+                badge("Default", "star.fill", .secondary, style, help: "Default: traffic no rule matches goes to \(via.title) (the Routing page)")
             }
         }
         .fixedSize()

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum MainSection: String, CaseIterable, Identifiable {
-    case overview, vpns, rules, apps, activity, settings
+    case overview, vpns, rules, routing, apps, activity, settings
 
     var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .overview: "Overview"
         case .vpns: "VPNs"
         case .rules: "Rules"
+        case .routing: "Routing"
         case .apps: "Apps"
         case .activity: "Activity"
         case .settings: "Settings"
@@ -22,6 +23,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .overview: "gauge.with.dots.needle.33percent"
         case .vpns: "network.badge.shield.half.filled"
         case .rules: "arrow.triangle.branch"
+        case .routing: "signpost.right.and.left"
         case .apps: "square.grid.2x2"
         case .activity: "waveform.path.ecg"
         case .settings: "gearshape"
@@ -43,17 +45,19 @@ struct MainView: View {
         } detail: {
             let connected = model.client.link == .connected && model.state != nil
             ZStack {
-                // Kept alive while hidden, so unsaved edits survive switching pages. Settings is
-                // reachable without the helper too: its Helper tab installs it.
-                SettingsView(scope: .settings)
-                    .opacity(model.section == .settings ? 1 : 0)
-                    .allowsHitTesting(model.section == .settings)
-                    .accessibilityHidden(model.section != .settings)
+                // Kept alive while hidden, so unsaved edits survive switching pages.
+                SettingsView(scope: .routing)
+                    .opacity(model.section == .routing && connected ? 1 : 0)
+                    .allowsHitTesting(model.section == .routing && connected)
+                    .accessibilityHidden(model.section != .routing || !connected)
                 SettingsView(scope: .vpns)
                     .opacity(model.section == .vpns && connected ? 1 : 0)
                     .allowsHitTesting(model.section == .vpns && connected)
                     .accessibilityHidden(model.section != .vpns || !connected)
-                if model.section == .settings || (model.section == .vpns && connected) {
+                if model.section == .settings {
+                    // Reachable without the helper too: it's where the helper is installed.
+                    GeneralPage()
+                } else if (model.section == .routing || model.section == .vpns) && connected {
                     EmptyView()
                 } else if model.client.link != .connected || model.state == nil {
                     VStack {
@@ -66,11 +70,10 @@ struct MainView: View {
                 } else {
                     switch model.section {
                     case .overview: OverviewView()
-                    case .vpns: EmptyView()
                     case .rules: RulesView()
                     case .apps: AppsView()
                     case .activity: ActivityTab()
-                    case .settings: EmptyView()
+                    case .vpns, .routing, .settings: EmptyView()
                     }
                 }
             }
@@ -505,8 +508,16 @@ struct NetworkFacts: View {
 
 // MARK: - Rules
 
+/// The rules that send traffic to one place, shown together.
+private struct RuleGroup: Identifiable {
+    let via: Via
+    let ids: [UUID]
+    var id: String { via.rawValue }
+}
+
 struct RulesView: View {
     @Environment(AppModel.self) private var model
+    @FocusState private var addFocused: Bool
     @ViewState private var draft: [Rule] = []
     @ViewState private var loaded = false
     @ViewState private var newMatch = ""
@@ -518,12 +529,28 @@ struct RulesView: View {
     private var saved: [Rule] { model.state?.config.routing.rules ?? [] }
     private var dirty: Bool { loaded && draft != saved }
 
+    /// The rules by where they send traffic, in the app's usual order of paths; rules for a
+    /// path that's gone come last.
+    private var groups: [RuleGroup] {
+        var order = PathCatalog.paths
+        for r in draft where !order.contains(r.via) { order.append(r.via) }
+        return order.compactMap { via in
+            let ids = draft.filter { $0.via == via && shown($0) }.map(\.id)
+            return ids.isEmpty ? nil : RuleGroup(via: via, ids: ids)
+        }
+    }
+
+    private func shown(_ r: Rule) -> Bool {
+        filter.isEmpty || r.match.localizedCaseInsensitiveContains(filter) || r.note.localizedCaseInsensitiveContains(filter)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
+            ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header
-                    addRow
+                    addRow.id("addRow")
                     if draft.isEmpty {
                         Text("No rules yet. Add your company's domains and networks for Cisco, and sites that should skip Shadowrocket as Direct.")
                             .foregroundStyle(.secondary)
@@ -533,18 +560,30 @@ struct RulesView: View {
                             .textFieldStyle(.roundedBorder)
                             .frame(maxWidth: 260)
                         let matchWidth = RuleRow.matchWidth(for: draft)
-                        VStack(spacing: 0) {
-                            ForEach($draft) { $rule in
-                                if filter.isEmpty || rule.match.localizedCaseInsensitiveContains(filter) || rule.note.localizedCaseInsensitiveContains(filter) {
-                                    RuleRow(rule: $rule, matchWidth: matchWidth) { draft.removeAll { $0.id == rule.id } }
-                                        .padding(.vertical, 6)
-                                        .padding(.horizontal, 12)
-                                    Divider()
+                        if groups.isEmpty {
+                            Text("No rules match “\(filter)”.").foregroundStyle(.secondary)
+                        }
+                        ForEach(groups) { group in
+                            VStack(alignment: .leading, spacing: 8) {
+                                RuleGroupHeader(via: group.via, count: group.ids.count) {
+                                    newVia = group.via
+                                    addFocused = true
+                                    withAnimation { scroll.scrollTo("addRow", anchor: .top) }
                                 }
+                                VStack(spacing: 0) {
+                                    ForEach(Array(group.ids.enumerated()), id: \.element) { n, id in
+                                        if let i = draft.firstIndex(where: { $0.id == id }) {
+                                            RuleRow(rule: $draft[i], matchWidth: matchWidth) { draft.removeAll { $0.id == id } }
+                                                .padding(.vertical, 6)
+                                                .padding(.horizontal, 12)
+                                            if n < group.ids.count - 1 { Divider() }
+                                        }
+                                    }
+                                }
+                                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+                                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator.opacity(0.6)))
                             }
                         }
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator.opacity(0.6)))
                     }
                     if let errors = model.state?.ruleErrors, !errors.isEmpty {
                         ForEach(errors, id: \.self) { Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
@@ -554,6 +593,7 @@ struct RulesView: View {
                         .foregroundStyle(.secondary)
                 }
                 .padding(22)
+            }
             }
             Divider()
             HStack(spacing: 10) {
@@ -581,7 +621,7 @@ struct RulesView: View {
             HStack(spacing: 6) {
                 Text("Matching traffic goes where the rule says. Everything else goes to")
                 ViaBadge(via: model.state?.config.routing.defaultVia ?? .shadowrocket)
-                Button("Change default…") { model.showSettings(tab: .routing) }
+                Button("Change default…") { model.showMain(.routing) }
                     .buttonStyle(.link)
             }
             .foregroundStyle(.secondary)
@@ -596,6 +636,7 @@ struct RulesView: View {
         HStack {
             TextField("New rule", text: $newMatch, prompt: Text("corp.example.com, 10.0.0.0/8, *.internal.example.net"))
                 .textFieldStyle(.roundedBorder)
+                .focused($addFocused)
                 .onSubmit(add)
             Picker("Via", selection: $newVia) {
                 ForEach(PathCatalog.paths) { PathLabel(via: $0).tag($0) }
@@ -631,5 +672,47 @@ struct RulesView: View {
             saving = false
             saveError = error?.localizedDescription
         }
+    }
+}
+
+/// A section of the Rules page: where its rules send traffic, how many there are, whether that
+/// path is up, and a quick way to add another rule for it.
+private struct RuleGroupHeader: View {
+    @Environment(AppModel.self) private var model
+    let via: Via
+    let count: Int
+    let onAdd: () -> Void
+
+    private var known: Bool { PathCatalog.paths.contains(via) }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            PathIcon(via: via, size: 20)
+            Text(known ? via.title : "\(via.rawValue): not one of your VPNs")
+                .font(.headline)
+                .lineLimit(1)
+            Text("\(count) rule\(count == 1 ? "" : "s")")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if known, via != .direct, let phase = model.state?.tunnel(via).phase {
+                HStack(spacing: 4) {
+                    StatusDot(color: phase.color)
+                    Text(phase.label)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            PathRoleBadges(via: via)
+            Spacer(minLength: 8)
+            if known {
+                Button(action: onAdd) {
+                    Label("Add", systemImage: "plus")
+                }
+                .buttonStyle(.borderless)
+                .controlSize(.small)
+                .help("Add a rule that sends traffic to \(via.title)")
+            }
+        }
+        .padding(.horizontal, 4)
     }
 }
