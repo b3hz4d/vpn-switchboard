@@ -17,7 +17,7 @@ import (
 	"vpnswitchboard/internal/daemon"
 )
 
-const version = "1.4.1"
+const version = "1.4.2"
 
 func main() {
 	var (

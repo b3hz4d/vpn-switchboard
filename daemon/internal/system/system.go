@@ -163,12 +163,11 @@ func routeArgs(op string, r Route) []string {
 var ErrRouteExists = errors.New("a system route for this network already exists")
 
 func AddRoute(run Runner, r Route) error {
-	_, err := run.Run(routeCmd, routeArgs("add", r)...)
+	err := runRoute(run, "add", r)
 	if err != nil && strings.Contains(err.Error(), "File exists") {
 		if r.Prefix.IsSingleIP() {
 			// Usually a cached (cloned) host route from earlier traffic: take it over.
-			_, err = run.Run(routeCmd, routeArgs("change", r)...)
-			return err
+			return runRoute(run, "change", r)
 		}
 		return ErrRouteExists
 	}
@@ -176,11 +175,36 @@ func AddRoute(run Runner, r Route) error {
 }
 
 func DeleteRoute(run Runner, r Route) error {
-	_, err := run.Run(routeCmd, routeArgs("delete", r)...)
+	err := runRoute(run, "delete", r)
 	if err != nil && strings.Contains(err.Error(), "not in table") {
 		return nil
 	}
 	return err
+}
+
+// runRoute runs route(8). On macOS it exits 0 even when the kernel refused the change: the
+// reason is only in what it prints ("route: writing to routing socket: File exists").
+func runRoute(run Runner, op string, r Route) error {
+	args := routeArgs(op, r)
+	out, err := run.Run(routeCmd, args...)
+	if err != nil {
+		return err
+	}
+	if reason := RouteFailure(out); reason != "" {
+		return fmt.Errorf("route %s: %s", strings.Join(args, " "), reason)
+	}
+	return nil
+}
+
+// RouteFailure is why route(8) didn't make a change, from what it printed ("" if it did).
+func RouteFailure(out string) string {
+	const marker = "writing to routing socket: "
+	for _, line := range strings.Split(out, "\n") {
+		if i := strings.Index(line, marker); i >= 0 {
+			return strings.TrimSpace(line[i+len(marker):])
+		}
+	}
+	return ""
 }
 
 // Physical is the network the Mac would use without any VPN.

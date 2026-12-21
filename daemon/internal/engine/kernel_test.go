@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"errors"
 	"net/netip"
 	"strings"
 	"sync"
@@ -12,7 +11,8 @@ import (
 )
 
 // kernelSim plays the kernel's routing table: route add/change/delete change it, a route
-// that's already there makes "add" fail like the real one, and other programs can change it.
+// that's already there makes "add" fail, and other programs can change it. Failures are
+// reported like macOS's route(8) does: exit status 0, the reason printed.
 type kernelSim struct {
 	mu    sync.Mutex
 	table map[string]system.KernelRoute
@@ -59,21 +59,25 @@ func (k *kernelSim) Run(name string, args ...string) (string, error) {
 		kr.Interface = "en0"
 	}
 	key := kr.Key()
+	what := op + " net " + p.Addr().String()
 	switch op {
 	case "add":
 		if _, ok := k.table[key]; ok {
-			return "", errors.New("route: writing to routing socket: File exists")
+			return "route: writing to routing socket: File exists\n" + what + ": File exists\n", nil
 		}
 		k.table[key] = kr
 	case "change":
+		if _, ok := k.table[key]; !ok {
+			return "route: writing to routing socket: not in table\n" + what + ": not in table\n", nil
+		}
 		k.table[key] = kr
 	case "delete":
 		if _, ok := k.table[key]; !ok {
-			return "", errors.New("route: writing to routing socket: not in table")
+			return "route: writing to routing socket: not in table\n" + what + ": not in table\n", nil
 		}
 		delete(k.table, key)
 	}
-	return "", nil
+	return what + "\n", nil
 }
 
 func (k *kernelSim) RunInput(_ string, name string, args ...string) (string, error) {
